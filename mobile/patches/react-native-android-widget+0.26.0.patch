@@ -1,0 +1,74 @@
+diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
+index a68fef1..2e04c9f 100644
+--- a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
++++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
+@@ -117,6 +117,9 @@ public class RNWidget {
+             addClickableAreas(widgetId, remoteWidgetView, widgetWithViews);
+         }
+         addCollectionViews(widgetId, remoteWidgetView, widgetWithViews, lightImageNames, darkImageNames);
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
++            addChronometers(remoteWidgetView, widgetWithViews);
++        }
+ 
+         AppWidgetManager.getInstance(appContext)
+             .updateAppWidget(widgetId, remoteWidgetView);
+@@ -136,6 +139,40 @@ public class RNWidget {
+         return preview;
+     }
+ 
++    // Live timers: a TextWidget whose text is "CHRONO|<elapsedMs>|<running 0/1>|<#color>" (drawn transparent)
++    // marks where a ticking Chronometer is laid over the widget image.
++    private void addChronometers(RemoteViews remoteWidgetView, WidgetWithViews widgetWithViews) {
++        ViewGroup rootView = (ViewGroup) widgetWithViews.getRootView();
++        List<android.widget.TextView> found = new ArrayList<>();
++        findChronoViews(rootView, found);
++        for (android.widget.TextView view : found) {
++            String[] parts = view.getText().toString().split(java.util.regex.Pattern.quote("|"));
++            if (parts.length < 4) continue;
++            long elapsed = Long.parseLong(parts[1]);
++            boolean running = "1".equals(parts[2]);
++            Rect r = new Rect();
++            view.getDrawingRect(r);
++            rootView.offsetDescendantRectToMyCoords(view, r);
++            RemoteViews chrono = new RemoteViews(appContext.getPackageName(), R.layout.rn_widget_chrono);
++            chrono.setViewPadding(R.id.rn_widget_chrono_positioner, r.left, r.top,
++                rootView.getWidth() - r.right, rootView.getHeight() - r.bottom);
++            chrono.setChronometer(R.id.rn_widget_chrono, android.os.SystemClock.elapsedRealtime() - elapsed, null, running);
++            chrono.setTextColor(R.id.rn_widget_chrono, android.graphics.Color.parseColor(parts[3]));
++            chrono.setTextViewTextSize(R.id.rn_widget_chrono, TypedValue.COMPLEX_UNIT_PX, view.getTextSize());
++            remoteWidgetView.addView(R.id.rn_widget_clickable_container, chrono);
++        }
++    }
++
++    private void findChronoViews(View view, List<android.widget.TextView> out) {
++        if (view instanceof android.widget.TextView) {
++            CharSequence text = ((android.widget.TextView) view).getText();
++            if (text != null && text.toString().startsWith("CHRONO|")) out.add((android.widget.TextView) view);
++        } else if (view instanceof ViewGroup) {
++            ViewGroup group = (ViewGroup) view;
++            for (int i = 0; i < group.getChildCount(); i++) findChronoViews(group.getChildAt(i), out);
++        }
++    }
++
+     private Bitmap drawViewToBitmap(View rootView) {
+         Bitmap bitmap = Bitmap.createBitmap(
+             rootView.getMeasuredWidth(),
+diff --git a/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_chrono.xml b/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_chrono.xml
+new file mode 100644
+index 0000000..3488a8c
+--- /dev/null
++++ b/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_chrono.xml
+@@ -0,0 +1,13 @@
++<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/rn_widget_chrono_positioner"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent">
++
++    <Chronometer
++        android:id="@+id/rn_widget_chrono"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:gravity="center_vertical|start"
++        android:includeFontPadding="false"
++        android:textStyle="bold" />
++</FrameLayout>

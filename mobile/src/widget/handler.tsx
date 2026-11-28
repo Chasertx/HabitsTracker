@@ -106,7 +106,7 @@ async function workoutTask({
     if (!force && key === workoutDrawn) return;
     workoutState = state;
     workoutDrawn = key;
-    renderWidget(<WorkoutWidget state={state} height={height} />);
+    renderWidget(<WorkoutWidget state={state} height={height} now={Date.now()} />);
   };
   const active = workoutState?.kind === 'active' ? workoutState : null;
   const showBusy = (busy: string) => active && draw({ ...active, busy, confirmFinish: false });
@@ -162,7 +162,7 @@ export function updateWorkoutWidget() {
         widgetName: WORKOUT_WIDGET,
         renderWidget: (info) => {
           workoutDrawn = `${JSON.stringify(state)}#${info.height}`;
-          return <WorkoutWidget state={state} height={info.height} />;
+          return <WorkoutWidget state={state} height={info.height} now={Date.now()} />;
         },
       });
     },

@@ -19,7 +19,7 @@ export type ActiveState = {
 export type WorkoutWidgetState =
   { kind: 'loading' } | { kind: 'error' } | { kind: 'pick'; workouts: WorkoutSummary[] } | ActiveState;
 
-type Props = { state: WorkoutWidgetState; height?: number };
+type Props = { state: WorkoutWidgetState; height?: number; /** Draw time, for the live timer. */ now?: number };
 
 type ButtonProps = { label: string; action: string; data?: Record<string, unknown>; color: ColorProp; flex?: number };
 
@@ -45,7 +45,7 @@ function Button({ label, action, data, color, flex = 1 }: ButtonProps) {
 }
 
 /** Home-screen widget: pick a workout to start, then check off its sets one at a time. */
-export function WorkoutWidget({ state, height }: Props) {
+export function WorkoutWidget({ state, height, now = 0 }: Props) {
   return (
     <FlexWidget
       style={{
@@ -57,7 +57,7 @@ export function WorkoutWidget({ state, height }: Props) {
         flexDirection: 'column',
       }}
     >
-      {state.kind === 'active' ? <Active {...state} /> : <Pick state={state} height={height} />}
+      {state.kind === 'active' ? <Active {...state} now={now} /> : <Pick state={state} height={height} />}
     </FlexWidget>
   );
 }
@@ -129,7 +129,7 @@ function Pick({ state, height }: Props) {
   );
 }
 
-function Active({ workout, exercise, set, setNumber, busy, confirmFinish }: ActiveState) {
+function Active({ workout, exercise, set, setNumber, busy, confirmFinish, now }: ActiveState & { now: number }) {
   const paused = !!workout.activeSessionPausedAt;
   const total = workout.exercises.reduce((n, x) => n + x.setCount, 0);
   const done = workout.exercises.reduce((n, x) => n + x.completedSetCount, 0);
@@ -162,18 +162,27 @@ function Active({ workout, exercise, set, setNumber, busy, confirmFinish }: Acti
           <FlexWidget
             clickAction="OPEN_URI"
             clickActionData={{ uri: `habits:///workouts/exercises/${exercise.id}` }}
-            style={{ flexDirection: 'column' }}
+            style={{ width: 'match_parent', flexDirection: 'column' }}
           >
             <TextWidget
               text={exercise.name}
               maxLines={1}
               truncate="END"
-              style={{ fontSize: 23, fontWeight: '800', color: wc.text }}
+              style={{ fontSize: 20, fontWeight: '800', color: wc.text }}
             />
-            <TextWidget
-              text={`Set ${setNumber} of ${exercise.setCount} · ${set.reps} reps × ${formatWeight(set.weight)}`}
-              style={{ fontSize: 16, color: wc.muted, marginTop: 2 }}
-            />
+            <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+              <LiveTimer workout={workout} now={now} />
+              <FlexWidget style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
+                <TextWidget
+                  text={`Set ${setNumber} of ${exercise.setCount}`}
+                  style={{ fontSize: 18, fontWeight: '800', color: wc.accent }}
+                />
+                <TextWidget
+                  text={`${set.reps} reps × ${formatWeight(set.weight)}`}
+                  style={{ fontSize: 15, color: wc.muted }}
+                />
+              </FlexWidget>
+            </FlexWidget>
           </FlexWidget>
         ) : (
           <TextWidget text="Every set is done 🎉" style={{ fontSize: 20, fontWeight: '700', color: wc.success }} />
@@ -194,6 +203,27 @@ function Active({ workout, exercise, set, setNumber, busy, confirmFinish }: Acti
           color={confirmFinish ? wc.danger : set ? wc.raised : wc.accent}
         />
       </FlexWidget>
+    </FlexWidget>
+  );
+}
+
+/**
+ * The workout's running time, ticking live on the home screen. The widget is a picture, so this draws an
+ * invisible marker that our patched widget library swaps for a native Chronometer
+ * (patches/react-native-android-widget+0.26.0.patch).
+ */
+function LiveTimer({ workout, now }: { workout: ActiveState['workout']; now: number }) {
+  const started = workout.activeSessionStartedAt ? Date.parse(workout.activeSessionStartedAt) : now;
+  const paused = workout.activeSessionPausedAt ? Date.parse(workout.activeSessionPausedAt) : null;
+  const elapsed = Math.max(0, (paused ?? now) - started - workout.activeSessionPausedSeconds * 1000);
+  const color = paused ? wc.flame : wc.text;
+  return (
+    <FlexWidget style={{ flex: 1, height: 40, justifyContent: 'center' }}>
+      <TextWidget
+        text={`CHRONO|${Math.round(elapsed)}|${paused ? 0 : 1}|${color}`}
+        maxLines={1}
+        style={{ fontSize: 32, color: '#00000000' }}
+      />
     </FlexWidget>
   );
 }
