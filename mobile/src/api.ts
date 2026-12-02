@@ -106,6 +106,9 @@ const API_KEY = process.env.EXPO_PUBLIC_API_KEY;
 // The server resets checked routine items once midnight passes in this time zone.
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+/** A refusal from the server with a message meant for the user (e.g. "Finish Push A before…"). */
+export class ApiError extends Error {}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE_URL}/api${path}`, {
     ...init,
@@ -115,7 +118,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...init?.headers,
     },
   });
-  if (!res.ok) throw new Error(`Request failed (${res.status})`);
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    if (typeof body?.error === 'string') throw new ApiError(body.error);
+    throw new Error(`Request failed (${res.status})`);
+  }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 

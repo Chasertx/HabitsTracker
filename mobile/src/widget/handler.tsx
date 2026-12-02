@@ -87,10 +87,10 @@ async function loadWorkout(): Promise<WorkoutWidgetState> {
   if (!running) return { kind: 'pick', workouts };
   const workout = await api.workouts.get(running.id);
   const exercise = workout.exercises.find((x) => x.completedSetCount < x.setCount) ?? null;
-  if (!exercise) return { kind: 'active', workout, exercise: null, set: null, setNumber: 0 };
+  if (!exercise) return { kind: 'active', workout, exercise: null, set: null, sets: [], setNumber: 0 };
   const { sets } = await api.exercises.get(exercise.id);
   const index = sets.findIndex((s) => !s.isCompleted);
-  return { kind: 'active', workout, exercise, set: sets[index] ?? null, setNumber: index + 1 };
+  return { kind: 'active', workout, exercise, set: sets[index] ?? null, sets, setNumber: index + 1 };
 }
 
 async function workoutTask({
@@ -123,6 +123,15 @@ async function workoutTask({
           showBusy('Saving…');
           await api.exercises.updateSet(Number(clickActionData.setId), { isCompleted: true });
           break;
+        case 'SET_TOGGLE': {
+          // Tick (or untick) the tapped box straight away, then save.
+          const setId = Number(clickActionData.setId);
+          const next = !clickActionData.done;
+          if (active)
+            draw({ ...active, sets: active.sets.map((s) => (s.id === setId ? { ...s, isCompleted: next } : s)) });
+          await api.exercises.updateSet(setId, { isCompleted: next });
+          break;
+        }
         case 'PAUSE':
           showBusy('Pausing…');
           await api.workouts.pause(id);

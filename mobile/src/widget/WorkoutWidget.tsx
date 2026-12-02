@@ -10,6 +10,8 @@ export type ActiveState = {
   exercise: Exercise | null;
   set: ExerciseSet | null;
   setNumber: number;
+  /** Every set of that exercise, shown as tappable boxes. */
+  sets: ExerciseSet[];
   /** Shown in place of the current set while an action is being saved. */
   busy?: string;
   /** Finish was tapped once; the next tap finishes. */
@@ -129,7 +131,7 @@ function Pick({ state, height }: Props) {
   );
 }
 
-function Active({ workout, exercise, set, setNumber, busy, confirmFinish, now }: ActiveState & { now: number }) {
+function Active({ workout, exercise, set, sets, setNumber, busy, confirmFinish, now }: ActiveState & { now: number }) {
   const paused = !!workout.activeSessionPausedAt;
   const total = workout.exercises.reduce((n, x) => n + x.setCount, 0);
   const done = workout.exercises.reduce((n, x) => n + x.completedSetCount, 0);
@@ -184,7 +186,9 @@ function Active({ workout, exercise, set, setNumber, busy, confirmFinish, now }:
               </FlexWidget>
             </FlexWidget>
           </FlexWidget>
-        ) : (
+        ) : null}
+        {!busy && exercise && set ? <SetBoxes sets={sets} /> : null}
+        {busy || (exercise && set) ? null : (
           <TextWidget text="Every set is done 🎉" style={{ fontSize: 20, fontWeight: '700', color: wc.success }} />
         )}
       </FlexWidget>
@@ -224,6 +228,38 @@ function LiveTimer({ workout, now }: { workout: ActiveState['workout']; now: num
         maxLines={1}
         style={{ fontSize: 32, color: '#00000000' }}
       />
+    </FlexWidget>
+  );
+}
+
+/** One box per set of the current exercise: tap to tick it off (or untick it). */
+function SetBoxes({ sets }: { sets: ExerciseSet[] }) {
+  return (
+    <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', marginTop: 10 }}>
+      {sets.slice(0, 8).map((s, i) => (
+        <FlexWidget
+          key={s.id}
+          clickAction="SET_TOGGLE"
+          clickActionData={{ setId: s.id, done: s.isCompleted }}
+          accessibilityLabel={`Set ${i + 1}${s.isCompleted ? ', done' : ''}`}
+          style={{
+            flex: 1,
+            height: 40,
+            marginRight: i === Math.min(sets.length, 8) - 1 ? 0 : 6,
+            borderRadius: 12,
+            borderWidth: 2,
+            borderColor: s.isCompleted ? wc.success : wc.raised,
+            backgroundColor: s.isCompleted ? wc.success : wc.surface,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <TextWidget
+            text={s.isCompleted ? '✓' : String(i + 1)}
+            style={{ fontSize: 17, fontWeight: '800', color: s.isCompleted ? '#FFFFFF' : wc.text }}
+          />
+        </FlexWidget>
+      ))}
     </FlexWidget>
   );
 }

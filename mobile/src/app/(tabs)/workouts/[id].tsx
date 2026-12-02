@@ -4,7 +4,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { api, type Exercise, type WorkoutDetail } from '../../../api';
+import { api, ApiError, type Exercise, type WorkoutDetail } from '../../../api';
 import AddButton from '../../../components/Composer';
 import { EmptyState, ErrorBanner } from '../../../components/Feedback';
 import SessionBar, { type SessionClock, WorkoutTimer } from '../../../components/SessionBar';
@@ -116,8 +116,8 @@ export default function WorkoutScreen() {
       try {
         await action();
         setError(null);
-      } catch {
-        setError(failure);
+      } catch (e) {
+        setError(e instanceof ApiError ? e.message : failure);
         load();
       } finally {
         setBusy(false);

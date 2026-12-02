@@ -123,6 +123,14 @@ public static class WorkoutEndpoints
 
             if (workout.ActiveSessionStartedAt is null)
             {
+                // Only one workout runs at a time.
+                var running = await db.Workouts
+                    .Where(w => w.Id != id && w.ActiveSessionStartedAt != null)
+                    .Select(w => w.Name)
+                    .FirstOrDefaultAsync();
+                if (running is not null)
+                    return Results.Conflict(new { error = $"Finish {running} before starting another workout." });
+
                 var hasSets = await db.Sets.AnyAsync(s => db.Exercises.Any(x => x.Id == s.ExerciseId && x.WorkoutId == id));
                 if (!hasSets) return Results.Conflict(new { error = "Add an exercise with at least one set first." });
 
