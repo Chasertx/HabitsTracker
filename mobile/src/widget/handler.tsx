@@ -47,6 +47,8 @@ async function routineTask({
   const clicked = widgetAction === 'WIDGET_CLICK';
   if (clicked && clickAction === 'TOGGLE' && clickActionData) {
     const id = Number(clickActionData.id);
+    // Any other tap cancels a half-done double tap on Finish.
+    if (clickAction !== 'FINISH') finishArmed = null;
     const next = !clickActionData.done;
     // Show the tick straight away, then save.
     if (routineItems) draw(routineItems.map((i) => (i.id === id ? { ...i, isCompleted: next } : i)));
@@ -112,7 +114,7 @@ async function workoutTask({
     renderWidget(<WorkoutWidget state={state} height={height} now={Date.now()} />);
   };
   const active = workoutState?.kind === 'active' ? workoutState : null;
-  const showBusy = (busy: string) => active && draw({ ...active, busy });
+  const showBusy = (busy: string) => active && draw({ ...active, busy, finishArmed: false });
 
   if (widgetAction === 'WIDGET_CLICK' && clickActionData) {
     const id = Number(clickActionData.id);
@@ -148,8 +150,17 @@ async function workoutTask({
           const now = Date.now();
           const armed = finishArmed?.id === id && now - finishArmed.at < FINISH_DOUBLE_TAP_MS;
           if (!armed) {
-            finishArmed = { id, at: now };
-            return;
+            const stamp = { id, at: now };
+            finishArmed = stamp;
+            // Show the red "Finish?" button, then put it back if no second tap comes in time.
+            const shown = active ?? (await loadWorkout());
+            if (shown.kind !== 'active') return draw(shown);
+            draw({ ...shown, finishArmed: true });
+            await new Promise((r) => setTimeout(r, FINISH_DOUBLE_TAP_MS));
+            if (finishArmed !== stamp) return;
+            finishArmed = null;
+            const current = workoutState?.kind === 'active' ? workoutState : shown;
+            return draw({ ...current, finishArmed: false });
           }
           finishArmed = null;
           showBusy('Finishing…');
