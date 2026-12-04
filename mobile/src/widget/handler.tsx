@@ -47,8 +47,6 @@ async function routineTask({
   const clicked = widgetAction === 'WIDGET_CLICK';
   if (clicked && clickAction === 'TOGGLE' && clickActionData) {
     const id = Number(clickActionData.id);
-    // Any other tap cancels a half-done double tap on Finish.
-    if (clickAction !== 'FINISH') finishArmed = null;
     const next = !clickActionData.done;
     // Show the tick straight away, then save.
     if (routineItems) draw(routineItems.map((i) => (i.id === id ? { ...i, isCompleted: next } : i)));
@@ -118,6 +116,8 @@ async function workoutTask({
 
   if (widgetAction === 'WIDGET_CLICK' && clickActionData) {
     const id = Number(clickActionData.id);
+    // Any other tap cancels a half-done double tap on Finish.
+    if (clickAction !== 'FINISH') finishArmed = null;
     try {
       switch (clickAction) {
         case 'START':
