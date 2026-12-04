@@ -1,7 +1,7 @@
 import { requestWidgetUpdate, type WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { api, type ListItem } from '../api';
 import { RoutineWidget } from './RoutineWidget';
-import { WorkoutWidget, type ActiveState, type WorkoutWidgetState } from './WorkoutWidget';
+import { WorkoutWidget, type WorkoutWidgetState } from './WorkoutWidget';
 
 export const ROUTINE_WIDGET = 'Routine';
 export const WORKOUT_WIDGET = 'Workout';
@@ -12,6 +12,9 @@ let routineItems: ListItem[] | null = null;
 let routineDrawn = '';
 let workoutState: WorkoutWidgetState | null = null;
 let workoutDrawn = '';
+/** When Finish was last tapped, for the double tap that finishes a workout. */
+let finishArmed: { id: number; at: number } | null = null;
+const FINISH_DOUBLE_TAP_MS = 3000;
 
 const routineKey = (items: ListItem[]) =>
   items.map((i) => `${i.id}:${i.title}:${+i.isCompleted}:${i.currentStreak}`).join('|');
@@ -109,7 +112,7 @@ async function workoutTask({
     renderWidget(<WorkoutWidget state={state} height={height} now={Date.now()} />);
   };
   const active = workoutState?.kind === 'active' ? workoutState : null;
-  const showBusy = (busy: string) => active && draw({ ...active, busy, confirmFinish: false });
+  const showBusy = (busy: string) => active && draw({ ...active, busy });
 
   if (widgetAction === 'WIDGET_CLICK' && clickActionData) {
     const id = Number(clickActionData.id);
@@ -140,14 +143,19 @@ async function workoutTask({
           showBusy('Resuming…');
           await api.workouts.resume(id);
           break;
-        case 'FINISH_ASK':
-          // Ask once; the widget turns the Finish button red for the confirming tap.
-          if (active) return draw({ ...active, confirmFinish: true } as ActiveState);
-          break;
-        case 'FINISH':
+        case 'FINISH': {
+          // Double tap to finish: the first tap only arms it, a second tap within a few seconds finishes.
+          const now = Date.now();
+          const armed = finishArmed?.id === id && now - finishArmed.at < FINISH_DOUBLE_TAP_MS;
+          if (!armed) {
+            finishArmed = { id, at: now };
+            return;
+          }
+          finishArmed = null;
           showBusy('Finishing…');
           await api.workouts.finish(id);
           break;
+        }
       }
     } catch {
       // Redraw with whatever the server has.

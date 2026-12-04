@@ -14,8 +14,6 @@ export type ActiveState = {
   sets: ExerciseSet[];
   /** Shown in place of the current set while an action is being saved. */
   busy?: string;
-  /** Finish was tapped once; the next tap finishes. */
-  confirmFinish?: boolean;
 };
 
 export type WorkoutWidgetState =
@@ -131,7 +129,7 @@ function Pick({ state, height }: Props) {
   );
 }
 
-function Active({ workout, exercise, set, sets, setNumber, busy, confirmFinish, now }: ActiveState & { now: number }) {
+function Active({ workout, exercise, set, sets, setNumber, busy, now }: ActiveState & { now: number }) {
   const paused = !!workout.activeSessionPausedAt;
   const total = workout.exercises.reduce((n, x) => n + x.setCount, 0);
   const done = workout.exercises.reduce((n, x) => n + x.completedSetCount, 0);
@@ -201,10 +199,11 @@ function Active({ workout, exercise, set, sets, setNumber, busy, confirmFinish, 
         ) : null}
         {!paused && <Button label="Pause" action="PAUSE" data={{ id: workout.id }} color={wc.raised} />}
         <Button
-          label={confirmFinish ? 'Sure?' : 'Finish'}
-          action={confirmFinish ? 'FINISH' : 'FINISH_ASK'}
+          // Double tap to finish (handled in the widget task), so a stray tap can't end the workout.
+          label="Finish"
+          action="FINISH"
           data={{ id: workout.id }}
-          color={confirmFinish ? wc.danger : set ? wc.raised : wc.accent}
+          color={set ? wc.raised : wc.accent}
         />
       </FlexWidget>
     </FlexWidget>
