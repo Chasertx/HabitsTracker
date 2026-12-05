@@ -12,7 +12,7 @@ let routineItems: ListItem[] | null = null;
 let routineDrawn = '';
 let workoutState: WorkoutWidgetState | null = null;
 let workoutDrawn = '';
-/** When Finish was last tapped, for the double tap that finishes a workout. */
+/** When Pause/Resume was last tapped, for the double tap that finishes a workout. */
 let finishArmed: { id: number; at: number } | null = null;
 const FINISH_DOUBLE_TAP_MS = 3000;
 
@@ -116,8 +116,8 @@ async function workoutTask({
 
   if (widgetAction === 'WIDGET_CLICK' && clickActionData) {
     const id = Number(clickActionData.id);
-    // Any other tap cancels a half-done double tap on Finish.
-    if (clickAction !== 'FINISH') finishArmed = null;
+    // Any other tap cancels a half-done double tap to finish.
+    if (clickAction !== 'PAUSE_FINISH') finishArmed = null;
     try {
       switch (clickAction) {
         case 'START':
@@ -137,35 +137,31 @@ async function workoutTask({
           await api.exercises.updateSet(setId, { isCompleted: next });
           break;
         }
-        case 'PAUSE':
-          showBusy('Pausing…');
-          await api.workouts.pause(id);
-          break;
-        case 'RESUME':
-          showBusy('Resuming…');
-          await api.workouts.resume(id);
-          break;
-        case 'FINISH': {
-          // Double tap to finish: the first tap only arms it, a second tap within a few seconds finishes.
+        case 'PAUSE_FINISH': {
+          // One button: a tap pauses (or resumes); a second tap within a few seconds finishes the workout.
           const now = Date.now();
           const armed = finishArmed?.id === id && now - finishArmed.at < FINISH_DOUBLE_TAP_MS;
-          if (!armed) {
-            const stamp = { id, at: now };
-            finishArmed = stamp;
-            // Show the red "Finish?" button, then put it back if no second tap comes in time.
-            const shown = active ?? (await loadWorkout());
-            if (shown.kind !== 'active') return draw(shown);
-            draw({ ...shown, finishArmed: true });
-            await new Promise((r) => setTimeout(r, FINISH_DOUBLE_TAP_MS));
-            if (finishArmed !== stamp) return;
+          if (armed) {
             finishArmed = null;
-            const current = workoutState?.kind === 'active' ? workoutState : shown;
-            return draw({ ...current, finishArmed: false });
+            showBusy('Finishing…');
+            await api.workouts.finish(id);
+            break;
           }
+          const stamp = { id, at: now };
+          finishArmed = stamp;
+          if (active) draw({ ...active, finishArmed: true });
+          await (clickActionData.paused ? api.workouts.resume(id) : api.workouts.pause(id));
+          if (finishArmed !== stamp) return; // finished by the second tap meanwhile
+          const shown = await loadWorkout();
+          if (finishArmed !== stamp) return;
+          if (shown.kind !== 'active') return draw(shown);
+          draw({ ...shown, finishArmed: true });
+          // Show "Finish?" until the double-tap window closes, then the normal Pause/Resume button.
+          await new Promise((r) => setTimeout(r, Math.max(0, stamp.at + FINISH_DOUBLE_TAP_MS - Date.now())));
+          if (finishArmed !== stamp) return;
           finishArmed = null;
-          showBusy('Finishing…');
-          await api.workouts.finish(id);
-          break;
+          const current = workoutState?.kind === 'active' ? workoutState : shown;
+          return draw({ ...current, finishArmed: false });
         }
       }
     } catch {

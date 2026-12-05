@@ -2,7 +2,7 @@
   "expo": {
     "name": "Habits",
     "slug": "habits-tracker",
-    "version": "1.13.2",
+    "version": "1.14.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -18,7 +18,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.chasertx.habitstracker",
-      "versionCode": 21
+      "versionCode": 22
     },
     "web": {
       "favicon": "./assets/favicon.png"

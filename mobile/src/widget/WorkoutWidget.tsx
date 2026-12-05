@@ -14,7 +14,7 @@ export type ActiveState = {
   sets: ExerciseSet[];
   /** Shown in place of the current set while an action is being saved. */
   busy?: string;
-  /** Finish was tapped once: the button shows red "Finish?" until the second tap (or it times out). */
+  /** Pause/Resume was just tapped: it shows red "Finish?" until a second tap finishes (or the window closes). */
   finishArmed?: boolean;
 };
 
@@ -194,18 +194,15 @@ function Active({ workout, exercise, set, sets, setNumber, busy, finishArmed, no
       </FlexWidget>
 
       <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', marginLeft: -6 }}>
-        {paused ? (
-          <Button label="Resume" action="RESUME" data={{ id: workout.id }} color={wc.accent} />
-        ) : set ? (
+        {set && !paused ? (
           <Button label="✓ Done" action="SET_DONE" data={{ setId: set.id }} color={wc.success} flex={2} />
         ) : null}
-        {!paused && <Button label="Pause" action="PAUSE" data={{ id: workout.id }} color={wc.raised} />}
         <Button
-          // Double tap to finish (handled in the widget task), so a stray tap can't end the workout.
-          label={finishArmed ? 'Finish?' : 'Finish'}
-          action="FINISH"
-          data={{ id: workout.id }}
-          color={finishArmed ? wc.danger : set ? wc.raised : wc.accent}
+          // Tap to pause or resume; double tap to finish the workout (handled in the widget task).
+          label={finishArmed ? 'Finish?' : paused ? 'Resume' : 'Pause'}
+          action="PAUSE_FINISH"
+          data={{ id: workout.id, paused }}
+          color={finishArmed ? wc.danger : paused ? wc.accent : wc.raised}
         />
       </FlexWidget>
     </FlexWidget>
